@@ -15,7 +15,6 @@ public class Text2SqlController {
 
   private final AiSqlService aiSqlService;
 
-  private String sql;
 
   @Autowired
   public Text2SqlController(AiSqlService aiSqlService) {
@@ -23,17 +22,13 @@ public class Text2SqlController {
   }
 
   @GetMapping("/generate")
-  public String generate(String question) {
+  public String generate(@RequestParam("question") String question) {
       String s = aiSqlService.generateSql(question);
-      sql = s;
       return s;
   }
 
-  @PostMapping("/execute")
-  public List<Map<String, Object>> execute(String question) {
-      if (!StringUtils.hasLength(question)) {
-          return aiSqlService.executeQuestion(sql);
-      }
+  @GetMapping("/execute")
+  public List<Map<String, Object>> execute(@RequestParam(value = "question") String question) {
           return aiSqlService.executeQuestion(question);
   }
 }

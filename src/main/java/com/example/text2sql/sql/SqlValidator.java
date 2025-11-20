@@ -13,6 +13,7 @@ import net.sf.jsqlparser.statement.select.SelectExpressionItem;
 import net.sf.jsqlparser.statement.select.SelectItem;
 import net.sf.jsqlparser.statement.select.SubSelect;
 import net.sf.jsqlparser.statement.select.Join;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
@@ -25,6 +26,7 @@ public class SqlValidator {
 
   private final SchemaService schemaService;
 
+  @Autowired
   public SqlValidator(SchemaService schemaService) {
     this.schemaService = schemaService;
   }
@@ -55,7 +57,7 @@ public class SqlValidator {
   }
 
   private Set<String> findUnknownColumns(Select select) {
-    Map<String, List<String>> schema = schemaService.columnsByTable();
+    Map<String, List<String>> schema = schemaService != null ? schemaService.columnsByTable() : Map.of();
     Set<String> allowed = new HashSet<>();
     for (List<String> cols : schema.values()) allowed.addAll(lower(cols));
 

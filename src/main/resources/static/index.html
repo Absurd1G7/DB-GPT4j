@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Text-to-SQL Demo</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif; margin: 0; background: #f7f7f8; }
+    .container { max-width: 980px; margin: 24px auto; padding: 16px; background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+    h1 { font-size: 20px; margin: 0 0 16px; }
+    .row { display: flex; gap: 16px; }
+    .col { flex: 1; }
+    textarea, input, button { width: 100%; box-sizing: border-box; }
+    textarea { height: 100px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+    button { padding: 10px 12px; border: none; background: #2563eb; color: #fff; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    button.secondary { background: #64748b; }
+    button:disabled { background: #9aa5b1; cursor: not-allowed; }
+    .section { margin-top: 16px; }
+    pre { background: #0b1020; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #eee; padding: 8px; font-size: 13px; }
+    th { background: #f3f4f6; text-align: left; }
+    .error { color: #ef4444; margin-top: 8px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Text-to-SQL（Spring AI · 阿里百炼）</h1>
+
+    <div class="section">
+      <label for="question">输入问题</label>
+      <textarea id="question" placeholder="例：帮我查一下上个月金额大于1000的订单有多少个？"></textarea>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="btnGen">生成 SQL</button>
+        <button id="btnExec" class="secondary">确认执行</button>
+      </div>
+      <div id="err" class="error"></div>
+    </div>
+
+    <div class="section">
+      <div>AI 生成的 SQL</div>
+      <pre id="sql"></pre>
+    </div>
+
+    <div class="section">
+      <div>查询结果</div>
+      <div id="result"></div>
+    </div>
+  </div>
+
+  <script>
+    const qEl = document.getElementById('question');
+    const sqlEl = document.getElementById('sql');
+    const errEl = document.getElementById('err');
+    const resultEl = document.getElementById('result');
+    const btnGen = document.getElementById('btnGen');
+    const btnExec = document.getElementById('btnExec');
+
+    async function generate() {
+      errEl.textContent = '';
+      sqlEl.textContent = '';
+      try {
+        const q = qEl.value.trim();
+        if (!q) { errEl.textContent = '请输入问题'; return; }
+        btnGen.disabled = true;
+        const resp = await fetch(`/api/text2sql/generate?question=${encodeURIComponent(q)}`, { method: 'GET' });
+        if (!resp.ok) throw new Error(await resp.text());
+        const text = await resp.text();
+        sqlEl.textContent = text.trim();
+      } catch (e) {
+        errEl.textContent = String(e.message || e);
+      } finally {
+        btnGen.disabled = false;
+      }
+    }
+
+    async function execute() {
+      errEl.textContent = '';
+      resultEl.innerHTML = '';
+      try {
+        const q = qEl.value.trim();
+        btnExec.disabled = true;
+        const resp = await fetch(`/api/text2sql/execute?question=${encodeURIComponent(q)}`, { method: 'GET' });
+        if (!resp.ok) throw new Error(await resp.text());
+        const rows = await resp.json();
+        if (!rows || rows.length === 0) { resultEl.textContent = '无数据'; return; }
+        const cols = Object.keys(rows[0]);
+        const table = document.createElement('table');
+        const thead = document.createElement('thead');
+        const trh = document.createElement('tr');
+        cols.forEach(c => { const th = document.createElement('th'); th.textContent = c; trh.appendChild(th); });
+        thead.appendChild(trh);
+        const tbody = document.createElement('tbody');
+        rows.forEach(r => {
+          const tr = document.createElement('tr');
+          cols.forEach(c => { const td = document.createElement('td'); td.textContent = r[c]; tr.appendChild(td); });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(thead); table.appendChild(tbody);
+        resultEl.appendChild(table);
+      } catch (e) {
+        errEl.textContent = String(e.message || e);
+      } finally {
+        btnExec.disabled = false;
+      }
+    }
+
+    btnGen.addEventListener('click', generate);
+    btnExec.addEventListener('click', execute);
+  </script>
+</body>
+</html>

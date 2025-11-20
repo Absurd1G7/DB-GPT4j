@@ -5,8 +5,11 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import com.example.text2sql.config.Text2SqlProperties;
 
 @SpringBootApplication
+@EnableConfigurationProperties(Text2SqlProperties.class)
 public class Text2SqlApplication {
 
   public static void main(String[] args) {

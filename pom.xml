@@ -64,8 +64,7 @@
         <artifactId>maven-compiler-plugin</artifactId>
         <configuration>
           <parameters>true</parameters>
-            <source>16</source>
-            <target>16</target>
+          <release>${java.version}</release>
         </configuration>
       </plugin>
     </plugins>
