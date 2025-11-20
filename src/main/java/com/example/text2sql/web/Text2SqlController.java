@@ -2,10 +2,11 @@ package com.example.text2sql.web;
 
 import com.example.text2sql.ai.AiSqlService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -22,13 +23,13 @@ public class Text2SqlController {
   }
 
   @GetMapping("/generate")
-  public String generate(@RequestParam("question") String question) {
-      String s = aiSqlService.generateSql(question);
+  public String generate(@RequestParam("question") String question, ConnectionDetail connectionDetail) {
+      String s = aiSqlService.generateSql(question, connectionDetail);
       return s;
   }
 
   @GetMapping("/execute")
-  public List<Map<String, Object>> execute(@RequestParam(value = "question") String question) {
-          return aiSqlService.executeQuestion(question);
+  public List<Map<String, Object>> execute(@RequestParam(value = "question") String question, ConnectionDetail connectionDetail) {
+          return aiSqlService.executeQuestion(question, connectionDetail);
   }
 }

@@ -1,112 +1,205 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Text-to-SQL Demo</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif; margin: 0; background: #f7f7f8; }
-    .container { max-width: 980px; margin: 24px auto; padding: 16px; background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
-    h1 { font-size: 20px; margin: 0 0 16px; }
-    .row { display: flex; gap: 16px; }
-    .col { flex: 1; }
-    textarea, input, button { width: 100%; box-sizing: border-box; }
-    textarea { height: 100px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
-    button { padding: 10px 12px; border: none; background: #2563eb; color: #fff; border-radius: 8px; cursor: pointer; font-size: 14px; }
-    button.secondary { background: #64748b; }
-    button:disabled { background: #9aa5b1; cursor: not-allowed; }
-    .section { margin-top: 16px; }
-    pre { background: #0b1020; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #eee; padding: 8px; font-size: 13px; }
-    th { background: #f3f4f6; text-align: left; }
-    .error { color: #ef4444; margin-top: 8px; white-space: pre-wrap; }
-  </style>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Text-to-SQL Demo</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif; margin: 0; background: #f7f7f8; }
+        .container { max-width: 980px; margin: 24px auto; padding: 16px; background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.08); }
+        h1 { font-size: 20px; margin: 0 0 16px; }
+        .row { display: flex; gap: 16px; flex-wrap: wrap; }
+        .col { flex: 1; min-width: 200px;}
+        label { font-size: 14px; font-weight: 500; display: block; margin-bottom: 4px; }
+        input, select, textarea, button { width: 100%; box-sizing: border-box; font-size: 14px; padding: 10px; border: 1px solid #ddd; border-radius: 8px;}
+        textarea { height: 100px; }
+        button { border: none; background: #2563eb; color: #fff; cursor: pointer; }
+        button.secondary { background: #64748b; }
+        button:disabled { background: #9aa5b1; cursor: not-allowed; }
+        .section { margin-top: 24px; }
+        pre { background: #0b1020; color: #e2e8f0; padding: 12px; border-radius: 8px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th, td { border: 1px solid #eee; padding: 8px; font-size: 13px; }
+        th { background: #f3f4f6; text-align: left; }
+        .error { color: #ef4444; margin-top: 8px; white-space: pre-wrap; }
+    </style>
 </head>
 <body>
-  <div class="container">
+<div class="container">
     <h1>Text-to-SQL（Spring AI · 阿里百炼）</h1>
 
     <div class="section">
-      <label for="question">输入问题</label>
-      <textarea id="question" placeholder="例：帮我查一下上个月金额大于1000的订单有多少个？"></textarea>
-      <div style="display:flex; gap:8px; margin-top:8px;">
-        <button id="btnGen">生成 SQL</button>
-        <button id="btnExec" class="secondary">确认执行</button>
-      </div>
-      <div id="err" class="error"></div>
+        <h2>数据库连接</h2>
+        <div class="row">
+            <div class="col">
+                <label for="dbType">选择数据库</label>
+                <select id="dbType">
+                    <option value="h2">H2 (In-Memory)</option>
+                    <option value="mysql">MySQL</option>
+                    <option value="doris">Doris</option>
+                </select>
+            </div>
+        </div>
+        <div class="row" id="connection-details" style="margin-top: 16px;">
+            <div class="col">
+                <label for="dbHost">Host</label>
+                <input type="text" id="dbHost" value="localhost">
+            </div>
+            <div class="col">
+                <label for="dbPort">Port</label>
+                <input type="number" id="dbPort" value="3306">
+            </div>
+             <div class="col">
+                <label for="dbDatabase">Database</label>
+                <input type="text" id="dbDatabase" value="text2sql">
+            </div>
+            <div class="col">
+                <label for="dbUsername">Username</label>
+                <input type="text" id="dbUsername" value="root">
+            </div>
+            <div class="col">
+                <label for="dbPassword">Password</label>
+                <input type="password" id="dbPassword">
+            </div>
+        </div>
+    </div>
+
+
+    <div class="section">
+        <h2>自然语言查询</h2>
+        <label for="question">输入问题</label>
+        <textarea id="question" placeholder="例：帮我查一下上个月金额大于1000的订单有多少个？"></textarea>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+            <button id="btnGen">生成 SQL</button>
+            <button id="btnExec" class="secondary">确认执行</button>
+        </div>
+        <div id="err" class="error"></div>
     </div>
 
     <div class="section">
-      <div>AI 生成的 SQL</div>
-      <pre id="sql"></pre>
+        <h3>AI 生成的 SQL</h3>
+        <pre id="sql"></pre>
     </div>
 
     <div class="section">
-      <div>查询结果</div>
-      <div id="result"></div>
+        <h3>查询结果</h3>
+        <div id="result"></div>
     </div>
-  </div>
+</div>
 
-  <script>
+<script>
+    // DOM Elements
     const qEl = document.getElementById('question');
     const sqlEl = document.getElementById('sql');
     const errEl = document.getElementById('err');
     const resultEl = document.getElementById('result');
     const btnGen = document.getElementById('btnGen');
     const btnExec = document.getElementById('btnExec');
+    const dbTypeEl = document.getElementById('dbType');
+    const connDetailsEl = document.getElementById('connection-details');
+    const dbHostEl = document.getElementById('dbHost');
+    const dbPortEl = document.getElementById('dbPort');
+    const dbUsernameEl = document.getElementById('dbUsername');
+    const dbPasswordEl = document.getElementById('dbPassword');
+    const dbDatabaseEl = document.getElementById('dbDatabase');
+
+    function toggleConnectionDetails() {
+        const dbType = dbTypeEl.value;
+        if (dbType === 'h2') {
+            connDetailsEl.style.display = 'none';
+        } else {
+            connDetailsEl.style.display = 'flex';
+        }
+    }
+
+    function getConnectionDetails() {
+        const details = {
+            dbType: dbTypeEl.value,
+            host: dbHostEl.value,
+            port: dbPortEl.value,
+            username: dbUsernameEl.value,
+            password: dbPasswordEl.value,
+            database: dbDatabaseEl.value
+        };
+        const params = new URLSearchParams();
+        for (const key in details) {
+            if (details[key]) {
+                params.append(key, details[key]);
+            }
+        }
+        return params.toString();
+    }
 
     async function generate() {
-      errEl.textContent = '';
-      sqlEl.textContent = '';
-      try {
-        const q = qEl.value.trim();
-        if (!q) { errEl.textContent = '请输入问题'; return; }
-        btnGen.disabled = true;
-        const resp = await fetch(`/api/text2sql/generate?question=${encodeURIComponent(q)}`, { method: 'GET' });
-        if (!resp.ok) throw new Error(await resp.text());
-        const text = await resp.text();
-        sqlEl.textContent = text.trim();
-      } catch (e) {
-        errEl.textContent = String(e.message || e);
-      } finally {
-        btnGen.disabled = false;
-      }
+        errEl.textContent = '';
+        sqlEl.textContent = '';
+        try {
+            const q = qEl.value.trim();
+            if (!q) { errEl.textContent = '请输入问题'; return; }
+            btnGen.disabled = true;
+            const connParams = getConnectionDetails();
+            const resp = await fetch(`/api/text2sql/generate?question=${encodeURIComponent(q)}&${connParams}`, { method: 'GET' });
+            if (!resp.ok) throw new Error(await resp.text());
+            const text = await resp.text();
+            sqlEl.textContent = text.trim();
+        } catch (e) {
+            errEl.textContent = String(e.message || e);
+        } finally {
+            btnGen.disabled = false;
+        }
     }
 
     async function execute() {
-      errEl.textContent = '';
-      resultEl.innerHTML = '';
-      try {
-        const q = qEl.value.trim();
-        btnExec.disabled = true;
-        const resp = await fetch(`/api/text2sql/execute?question=${encodeURIComponent(q)}`, { method: 'GET' });
-        if (!resp.ok) throw new Error(await resp.text());
-        const rows = await resp.json();
-        if (!rows || rows.length === 0) { resultEl.textContent = '无数据'; return; }
-        const cols = Object.keys(rows[0]);
-        const table = document.createElement('table');
-        const thead = document.createElement('thead');
-        const trh = document.createElement('tr');
-        cols.forEach(c => { const th = document.createElement('th'); th.textContent = c; trh.appendChild(th); });
-        thead.appendChild(trh);
-        const tbody = document.createElement('tbody');
-        rows.forEach(r => {
-          const tr = document.createElement('tr');
-          cols.forEach(c => { const td = document.createElement('td'); td.textContent = r[c]; tr.appendChild(td); });
-          tbody.appendChild(tr);
-        });
-        table.appendChild(thead); table.appendChild(tbody);
-        resultEl.appendChild(table);
-      } catch (e) {
-        errEl.textContent = String(e.message || e);
-      } finally {
-        btnExec.disabled = false;
-      }
+        errEl.textContent = '';
+        resultEl.innerHTML = '';
+        try {
+            const q = qEl.value.trim();
+            if (!q) { errEl.textContent = '请输入问题'; return; }
+            btnExec.disabled = true;
+            const connParams = getConnectionDetails();
+            const resp = await fetch(`/api/text2sql/execute?question=${encodeURIComponent(q)}&${connParams}`, { method: 'GET' });
+            if (!resp.ok) throw new Error(await resp.text());
+            const rows = await resp.json();
+            if (!rows || rows.length === 0) {
+                resultEl.textContent = '无数据';
+                return;
+            }
+            const table = document.createElement('table');
+            const thead = document.createElement('thead');
+            const trh = document.createElement('tr');
+            Object.keys(rows[0]).forEach(c => {
+                const th = document.createElement('th');
+                th.textContent = c;
+                trh.appendChild(th);
+            });
+            thead.appendChild(trh);
+            const tbody = document.createElement('tbody');
+            rows.forEach(r => {
+                const tr = document.createElement('tr');
+                Object.values(r).forEach(val => {
+                    const td = document.createElement('td');
+                    td.textContent = val;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+            table.appendChild(thead);
+            table.appendChild(tbody);
+            resultEl.appendChild(table);
+        } catch (e) {
+            errEl.textContent = String(e.message || e);
+        } finally {
+            btnExec.disabled = false;
+        }
     }
 
+    dbTypeEl.addEventListener('change', toggleConnectionDetails);
     btnGen.addEventListener('click', generate);
     btnExec.addEventListener('click', execute);
-  </script>
+
+    // Initial state
+    toggleConnectionDetails();
+</script>
 </body>
 </html>
+

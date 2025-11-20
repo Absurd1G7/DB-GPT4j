@@ -1,13 +1,16 @@
 package com.example.text2sql.ai;
 
+import com.example.text2sql.db.connection.ConnectionService;
 import com.example.text2sql.schema.SchemaService;
 import com.example.text2sql.sql.SqlValidator;
+import com.example.text2sql.web.ConnectionDetail;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
+import javax.sql.DataSource;
 import java.util.List;
 import java.util.Map;
 
@@ -17,18 +20,18 @@ public class AiSqlService {
     private final ChatModel chatModel;
     private final SchemaService schemaService;
     private final SqlValidator sqlValidator;
-    private final JdbcTemplate jdbcTemplate;
+    private final ConnectionService connectionService;
 
     @Autowired
-    public AiSqlService(ChatModel chatModel, SchemaService schemaService, SqlValidator sqlValidator, JdbcTemplate jdbcTemplate) {
+    public AiSqlService(ChatModel chatModel, SchemaService schemaService, SqlValidator sqlValidator, ConnectionService connectionService) {
         this.chatModel = chatModel;
         this.schemaService = schemaService;
         this.sqlValidator = sqlValidator;
-        this.jdbcTemplate = jdbcTemplate;
+        this.connectionService = connectionService;
     }
 
-    public String generateSql(String question) {
-        String schema = schemaService.buildSchema();
+    public String generateSql(String question, ConnectionDetail connectionDetail) {
+        String schema = schemaService.buildSchema(connectionDetail);
         ChatClient client = ChatClient.create(chatModel);
         String system = """
                 你是一个数据库专家。
@@ -36,20 +39,20 @@ public class AiSqlService {
                 表结构：
                 %s
                 输出要求：只返回 SQL，不要解释，也不要使用 Markdown。
-                数据库：H2，请使用兼容的 ANSI SQL/函数（例如 DATEADD('MONTH', -1, CURRENT_DATE)）。
-                """.formatted(schema);
+                数据库：%s，请使用兼容的 ANSI SQL/函数。
+                """.formatted(schema, connectionDetail.getDbType().toUpperCase());
         String content = client.prompt().system(system).user(question).call().content();
         return sanitize(content);
     }
 
-    public List<Map<String, Object>> executeQuestion(String question) {
-        String sql = generateSql(question);
+    public List<Map<String, Object>> executeQuestion(String question, ConnectionDetail connectionDetail) {
+        String sql = generateSql(question, connectionDetail);
         try {
             sqlValidator.validateSelect(sql);
         } catch (IllegalArgumentException ex) {
             var unknown = sqlValidator.findUnknownColumns(sql);
             if (!unknown.isEmpty()) {
-                String schema = schemaService.buildSchema();
+                String schema = schemaService.buildSchema(connectionDetail);
                 ChatClient client = ChatClient.create(chatModel);
                 String fixSystem = """
                         上一次生成的 SQL 使用了不存在的列：%s。
@@ -65,6 +68,8 @@ public class AiSqlService {
                 throw ex;
             }
         }
+        DataSource dataSource = connectionService.getDataSource(connectionDetail);
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         return jdbcTemplate.queryForList(sql);
     }
 
