@@ -1,0 +1,18 @@
+# Local configuration files
+application-local.yml
+
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.out/
+
+# OS
+.DS_Store
+Thumbs.db
