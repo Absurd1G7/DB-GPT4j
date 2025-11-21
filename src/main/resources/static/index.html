@@ -22,6 +22,13 @@
         th, td { border: 1px solid #eee; padding: 8px; font-size: 13px; }
         th { background: #f3f4f6; text-align: left; }
         .error { color: #ef4444; margin-top: 8px; white-space: pre-wrap; }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1000; }
+        .modal.show { display: flex; }
+        .modal-card { width: 680px; max-width: 92vw; background: #fff; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .modal-header { padding: 14px 16px; font-size: 16px; font-weight: 600; border-bottom: 1px solid #eee; display:flex; justify-content: space-between; align-items:center; }
+        .modal-body { padding: 16px; }
+        .modal-actions { padding: 12px 16px; display:flex; gap:8px; justify-content:flex-end; border-top: 1px solid #eee; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     </style>
 </head>
 <body>
@@ -31,6 +38,12 @@
     <div class="section">
         <h2>数据库连接</h2>
         <div class="row">
+            <div class="col">
+                <label for="savedConn">选择已保存的连接</label>
+                <select id="savedConn">
+                    <option value="">未选择（使用临时连接）</option>
+                </select>
+            </div>
             <div class="col">
                 <label for="dbType">选择数据库</label>
                 <select id="dbType">
@@ -62,6 +75,13 @@
                 <input type="password" id="dbPassword">
             </div>
         </div>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+            <button id="btnNewConn" class="secondary">新建连接</button>
+            <button id="btnSaveConn" class="secondary">保存为连接</button>
+            <button id="btnRefreshConn" class="secondary">刷新连接列表</button>
+            <button id="btnDeleteConn" class="secondary">删除选中连接</button>
+            <button id="btnEditConn" class="secondary">编辑选中连接</button>
+        </div>
     </div>
 
 
@@ -87,6 +107,56 @@
     </div>
 </div>
 
+<div id="connModal" class="modal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span id="connModalTitle">编辑数据源</span>
+      <button id="connModalClose" class="secondary" style="width:auto;padding:6px 10px;">关闭</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="connId">
+      <div class="grid">
+        <div>
+          <label>名称</label>
+          <input type="text" id="connName" placeholder="如：生产-MySQL">
+        </div>
+        <div>
+          <label>数据库类型</label>
+          <select id="connDbType">
+            <option value="h2">H2 (In-Memory)</option>
+            <option value="mysql">MySQL</option>
+            <option value="doris">Doris</option>
+          </select>
+        </div>
+        <div>
+          <label>Host</label>
+          <input type="text" id="connHost" placeholder="localhost">
+        </div>
+        <div>
+          <label>Port</label>
+          <input type="number" id="connPort" placeholder="3306">
+        </div>
+        <div>
+          <label>User</label>
+          <input type="text" id="connUser" placeholder="root">
+        </div>
+        <div>
+          <label>Password</label>
+          <input type="password" id="connPwd" placeholder="">
+        </div>
+        <div>
+          <label>Database</label>
+          <input type="text" id="connDatabase" placeholder="text2sql">
+        </div>
+      </div>
+      <div id="connModalErr" class="error"></div>
+    </div>
+    <div class="modal-actions">
+      <button id="connModalSave">保存</button>
+    </div>
+  </div>
+</div>
+
 <script>
     // DOM Elements
     const qEl = document.getElementById('question');
@@ -102,13 +172,39 @@
     const dbUsernameEl = document.getElementById('dbUsername');
     const dbPasswordEl = document.getElementById('dbPassword');
     const dbDatabaseEl = document.getElementById('dbDatabase');
+    const savedConnEl = document.getElementById('savedConn');
+    const btnNewConn = document.getElementById('btnNewConn');
+    const btnSaveConn = document.getElementById('btnSaveConn');
+    const btnRefreshConn = document.getElementById('btnRefreshConn');
+    const btnDeleteConn = document.getElementById('btnDeleteConn');
+    const btnEditConn = document.getElementById('btnEditConn');
+    const connModal = document.getElementById('connModal');
+    const connModalTitle = document.getElementById('connModalTitle');
+    const connModalClose = document.getElementById('connModalClose');
+    const connModalSave = document.getElementById('connModalSave');
+    const connModalErr = document.getElementById('connModalErr');
+    const connIdEl = document.getElementById('connId');
+    const connNameEl = document.getElementById('connName');
+    const connDbTypeEl = document.getElementById('connDbType');
+    const connHostEl = document.getElementById('connHost');
+    const connPortEl = document.getElementById('connPort');
+    const connUserEl = document.getElementById('connUser');
+    const connPwdEl = document.getElementById('connPwd');
+    const connDatabaseEl = document.getElementById('connDatabase');
 
     function toggleConnectionDetails() {
         const dbType = dbTypeEl.value;
-        if (dbType === 'h2') {
+        const usingSaved = savedConnEl.value && savedConnEl.value.length > 0;
+        if (usingSaved) {
             connDetailsEl.style.display = 'none';
+            dbTypeEl.disabled = true;
         } else {
-            connDetailsEl.style.display = 'flex';
+            dbTypeEl.disabled = false;
+            if (dbType === 'h2') {
+                connDetailsEl.style.display = 'none';
+            } else {
+                connDetailsEl.style.display = 'flex';
+            }
         }
     }
 
@@ -117,17 +213,132 @@
             dbType: dbTypeEl.value,
             host: dbHostEl.value,
             port: dbPortEl.value,
-            username: dbUsernameEl.value,
-            password: dbPasswordEl.value,
+            username: dbTypeEl.value === 'h2' ? 'sa' : dbUsernameEl.value,
+            password: dbTypeEl.value === 'h2' ? '' : dbPasswordEl.value,
             database: dbDatabaseEl.value
         };
         const params = new URLSearchParams();
-        for (const key in details) {
-            if (details[key]) {
-                params.append(key, details[key]);
+        if (savedConnEl.value && savedConnEl.value.length > 0) {
+            params.append('connectionId', savedConnEl.value);
+        } else {
+            for (const key in details) {
+                if (details[key]) {
+                    params.append(key, details[key]);
+                }
             }
         }
         return params.toString();
+    }
+
+    async function loadConnections() {
+        try {
+            const resp = await fetch('/api/connections', { method: 'GET' });
+            if (!resp.ok) throw new Error(await resp.text());
+            const list = await resp.json();
+            const value = savedConnEl.value;
+            savedConnEl.innerHTML = '';
+            const opt0 = document.createElement('option');
+            opt0.value = '';
+            opt0.textContent = '未选择（使用临时连接）';
+            savedConnEl.appendChild(opt0);
+            list.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.textContent = item.name || (item.dbType + ':' + item.host + ':' + item.port + '/' + item.database);
+                savedConnEl.appendChild(opt);
+            });
+            savedConnEl.value = value || '';
+            toggleConnectionDetails();
+        } catch (e) {
+            errEl.textContent = String(e.message || e);
+        }
+    }
+
+    function openConnModal(mode, preset) {
+        connModalErr.textContent = '';
+        connModalTitle.textContent = mode === 'create' ? '新建数据源' : '编辑数据源';
+        connIdEl.value = preset?.id || '';
+        connNameEl.value = preset?.name || '';
+        connDbTypeEl.value = preset?.dbType || dbTypeEl.value;
+        connHostEl.value = preset?.host ?? dbHostEl.value;
+        connPortEl.value = preset?.port ?? dbPortEl.value;
+        connUserEl.value = preset?.username ?? dbUsernameEl.value;
+        connPwdEl.value = preset?.password ?? dbPasswordEl.value;
+        connDatabaseEl.value = preset?.database ?? dbDatabaseEl.value;
+        connModal.classList.add('show');
+    }
+
+    function closeConnModal() {
+        connModal.classList.remove('show');
+    }
+
+    async function saveConnFromModal() {
+        try {
+            connModalErr.textContent = '';
+            let dbType = connDbTypeEl.value;
+            let username = connUserEl.value;
+            let password = connPwdEl.value;
+            if (dbType === 'h2') { username = 'sa'; password = ''; }
+            const body = {
+                id: connIdEl.value || undefined,
+                name: connNameEl.value,
+                dbType,
+                host: connHostEl.value,
+                port: Number(connPortEl.value),
+                username,
+                password,
+                database: connDatabaseEl.value
+            };
+            const resp = await fetch('/api/connections', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (!resp.ok) throw new Error(await resp.text());
+            const saved = await resp.json();
+            closeConnModal();
+            await loadConnections();
+            if (saved && saved.id) {
+                savedConnEl.value = saved.id;
+                toggleConnectionDetails();
+            }
+        } catch (e) {
+            connModalErr.textContent = String(e.message || e);
+        }
+    }
+
+    function newConnection() {
+        savedConnEl.value = '';
+        toggleConnectionDetails();
+        openConnModal('create', null);
+    }
+
+    async function editSelectedConnection() {
+        try {
+            const id = savedConnEl.value;
+            if (!id) return;
+            const resp = await fetch('/api/connections', { method: 'GET' });
+            if (!resp.ok) throw new Error(await resp.text());
+            const list = await resp.json();
+            const found = list.find(x => x.id === id);
+            if (!found) return;
+            openConnModal('edit', found);
+        } catch (e) {
+            errEl.textContent = String(e.message || e);
+        }
+    }
+
+    async function deleteSelectedConnection() {
+        try {
+            const id = savedConnEl.value;
+            if (!id) return;
+            const resp = await fetch('/api/connections/' + encodeURIComponent(id), { method: 'DELETE' });
+            if (!resp.ok) throw new Error(await resp.text());
+            savedConnEl.value = '';
+            await loadConnections();
+        } catch (e) {
+            errEl.textContent = String(e.message || e);
+        }
     }
 
     async function generate() {
@@ -194,11 +405,28 @@
     }
 
     dbTypeEl.addEventListener('change', toggleConnectionDetails);
+    savedConnEl.addEventListener('change', toggleConnectionDetails);
     btnGen.addEventListener('click', generate);
     btnExec.addEventListener('click', execute);
+    btnNewConn.addEventListener('click', newConnection);
+    btnEditConn.addEventListener('click', editSelectedConnection);
+    connModalClose.addEventListener('click', closeConnModal);
+    connModalSave.addEventListener('click', saveConnFromModal);
+    btnSaveConn.addEventListener('click', () => openConnModal('create', {
+        name: '',
+        dbType: dbTypeEl.value,
+        host: dbHostEl.value,
+        port: Number(dbPortEl.value),
+        username: dbUsernameEl.value,
+        password: dbPasswordEl.value,
+        database: dbDatabaseEl.value
+    }));
+    btnRefreshConn.addEventListener('click', loadConnections);
+    btnDeleteConn.addEventListener('click', deleteSelectedConnection);
 
     // Initial state
     toggleConnectionDetails();
+    loadConnections();
 </script>
 </body>
 </html>

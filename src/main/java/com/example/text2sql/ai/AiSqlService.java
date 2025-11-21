@@ -48,9 +48,9 @@ public class AiSqlService {
     public List<Map<String, Object>> executeQuestion(String question, ConnectionDetail connectionDetail) {
         String sql = generateSql(question, connectionDetail);
         try {
-            sqlValidator.validateSelect(sql);
+            sqlValidator.validateSelect(sql, connectionDetail);
         } catch (IllegalArgumentException ex) {
-            var unknown = sqlValidator.findUnknownColumns(sql);
+            var unknown = sqlValidator.findUnknownColumns(sql, connectionDetail);
             if (!unknown.isEmpty()) {
                 String schema = schemaService.buildSchema(connectionDetail);
                 ChatClient client = ChatClient.create(chatModel);
@@ -63,7 +63,7 @@ public class AiSqlService {
                         """.formatted(unknown, schema);
                 sql = client.prompt().system(fixSystem).user(question).call().content();
                 sql = sanitize(sql);
-                sqlValidator.validateSelect(sql);
+                sqlValidator.validateSelect(sql, connectionDetail);
             } else {
                 throw ex;
             }

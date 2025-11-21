@@ -13,7 +13,7 @@ public class Text2SqlProperties {
   public Schema getSchema() { return schema; }
 
   public static class Schema {
-    private String schemaName = "PUBLIC";
+    private String schemaName = "";
     private List<String> includeTables = new ArrayList<>();
 
     public String getSchemaName() { return schemaName; }

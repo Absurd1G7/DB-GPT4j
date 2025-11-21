@@ -1,6 +1,7 @@
 package com.example.text2sql.sql;
 
 import com.example.text2sql.schema.SchemaService;
+import com.example.text2sql.web.ConnectionDetail;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.ExpressionVisitorAdapter;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
@@ -31,13 +32,13 @@ public class SqlValidator {
     this.schemaService = schemaService;
   }
 
-  public void validateSelect(String sql) {
+  public void validateSelect(String sql, ConnectionDetail connectionDetail) {
     String s = sql.trim();
     if (!s.toUpperCase().startsWith("SELECT")) throw new IllegalArgumentException("Only SELECT allowed");
     try {
       Statement st = CCJSqlParserUtil.parse(s);
       if (!(st instanceof Select)) throw new IllegalArgumentException("Only SELECT allowed");
-      Set<String> unknown = findUnknownColumns((Select) st);
+      Set<String> unknown = findUnknownColumns((Select) st, connectionDetail);
       if (!unknown.isEmpty()) throw new IllegalArgumentException("Unknown columns: " + unknown);
     } catch (IllegalArgumentException e) {
       throw e;
@@ -46,18 +47,18 @@ public class SqlValidator {
     }
   }
 
-  public Set<String> findUnknownColumns(String sql) {
+  public Set<String> findUnknownColumns(String sql, ConnectionDetail connectionDetail) {
     try {
       Statement st = CCJSqlParserUtil.parse(sql);
       if (!(st instanceof Select)) return Set.of();
-      return findUnknownColumns((Select) st);
+      return findUnknownColumns((Select) st, connectionDetail);
     } catch (Exception e) {
       return Set.of();
     }
   }
 
-  private Set<String> findUnknownColumns(Select select) {
-    Map<String, List<String>> schema = schemaService != null ? schemaService.columnsByTable() : Map.of();
+  private Set<String> findUnknownColumns(Select select, ConnectionDetail connectionDetail) {
+    Map<String, List<String>> schema = schemaService != null ? schemaService.columnsByTable(connectionDetail) : Map.of();
     Set<String> allowed = new HashSet<>();
     for (List<String> cols : schema.values()) allowed.addAll(lower(cols));
 

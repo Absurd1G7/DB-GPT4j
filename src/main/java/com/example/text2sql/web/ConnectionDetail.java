@@ -1,12 +1,30 @@
 package com.example.text2sql.web;
 
 public class ConnectionDetail {
+    private String id;
+    private String name;
     private String dbType;
     private String host;
     private Integer port;
     private String username;
     private String password;
     private String database;
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
 
     public String getDbType() {
         return dbType;

@@ -21,8 +21,14 @@ public class ConnectionService {
     private DataSource createDataSource(ConnectionDetail detail) {
         HikariDataSource ds = new HikariDataSource();
         ds.setJdbcUrl(buildJdbcUrl(detail));
-        ds.setUsername(detail.getUsername());
-        ds.setPassword(detail.getPassword());
+        String dbType = detail.getDbType();
+        if ("h2".equalsIgnoreCase(dbType)) {
+            ds.setUsername("sa");
+            ds.setPassword("");
+        } else {
+            ds.setUsername(detail.getUsername());
+            ds.setPassword(detail.getPassword());
+        }
         ds.setPoolName("HikariPool-" + detail.getDbType() + "-" + detail.getHost());
         // Basic pool settings
         ds.setMaximumPoolSize(5);
